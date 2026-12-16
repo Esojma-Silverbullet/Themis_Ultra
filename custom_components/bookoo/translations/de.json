@@ -25,6 +25,18 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "idle_filter": "Leerlauffilter"
+        },
+        "data_description": {
+          "idle_filter": "Bei Timerstand null nach zwei ruhigen Sekunden Messwerte innerhalb von ±0,20 g und ±0,03 ml/s auf null setzen. Für ungefilterte Messwerte ausgeschaltet lassen."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "connected": {

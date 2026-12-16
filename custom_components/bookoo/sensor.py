@@ -111,7 +111,10 @@ async def async_setup_entry(
 
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
-        BookooSensor(coordinator, entity_description) for entity_description in SENSORS
+        BookooLiveSensor(coordinator, description)
+        if description.key in ("weight", "flow_rate", "timer")
+        else BookooSensor(coordinator, description)
+        for description in SENSORS
     ]
     entities.extend(
         BookooRestoreSensor(coordinator, entity_description)
@@ -121,14 +124,32 @@ async def async_setup_entry(
 
 
 class BookooSensor(BookooEntity, SensorEntity):
-    """Representation of an Bookoo sensor."""
+    """Representation of a Bookoo sensor."""
 
     entity_description: BookooSensorEntityDescription
+    _idle = False
 
     @property
     def native_value(self) -> int | float | None:
-        """Return the state of the entity."""
+        """Only live sensors can enter idle mode."""
+        if self._idle:
+            return 0.0
         return self.entity_description.value_fn(self._scale)
+
+
+class BookooLiveSensor(BookooSensor):
+    """Publish a single zero when a tared scale becomes idle."""
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Skip repeated idle writes, preserving availability transitions."""
+        if self.coordinator.idle and self.available:
+            if self._idle:
+                return
+            self._idle = True
+        elif self._idle:
+            self._idle = False
+        self.async_write_ha_state()
 
 
 class BookooRestoreSensor(BookooEntity, RestoreSensor):
