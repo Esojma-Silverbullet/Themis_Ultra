@@ -25,6 +25,18 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "idle_filter": "Idle filter"
+        },
+        "data_description": {
+          "idle_filter": "After two quiet seconds with the timer at zero, suppress readings within ±0.20 g and ±0.03 ml/s. Leave off for unfiltered measurements."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "connected": {

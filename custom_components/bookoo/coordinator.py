@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
+from datetime import timedelta
+from time import monotonic
 
 from aiobookoo_ultra.bookooscale import BookooScale
 from aiobookoo_ultra.exceptions import BookooDeviceNotFound, BookooError
 from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
-from bleak_retry_connector import BleakNotFoundError, BleakOutOfConnectionSlotsError
-
+from bleak_retry_connector import (
+    BleakClientWithServiceCache,
+    BleakNotFoundError,
+    BleakOutOfConnectionSlotsError,
+    establish_connection,
+)
 from homeassistant.components.bluetooth import async_ble_device_from_address
+
 try:
     from homeassistant.components.bluetooth import (
         async_register_bleak_retry_connector,
@@ -25,7 +30,8 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import CONF_IS_VALID_SCALE
+from .const import CONF_IDLE_FILTER, CONF_IS_VALID_SCALE
+from .idle_filter import IdleFilter
 
 SCAN_INTERVAL = timedelta(seconds=5)
 
@@ -50,6 +56,10 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
         )
 
         self._address = entry.data[CONF_ADDRESS]
+        self._idle_filter = (
+            IdleFilter() if entry.options.get(CONF_IDLE_FILTER, False) else None
+        )
+        self.idle = False
         self._scale = BookooScale(
             address_or_ble_device=self._address,
             name=entry.title,
@@ -58,6 +68,24 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
         )
         self._client: BleakClientWithServiceCache | None = None
         self._async_register_bleak_connector(entry)
+        entry.async_on_unload(entry.add_update_listener(self._async_update_options))
+
+    async def _async_update_options(
+        self, hass: HomeAssistant, entry: BookooConfigEntry
+    ) -> None:
+        """Apply changes immediately while keeping the BLE connection."""
+        enabled = entry.options.get(CONF_IDLE_FILTER, False)
+        if enabled != (self._idle_filter is not None):
+            self._idle_filter = IdleFilter() if enabled else None
+            self.async_update_listeners()
+
+    @callback
+    def async_update_listeners(self) -> None:
+        """Share one decision across the live sensors, including periodic refreshes."""
+        self.idle = self._idle_filter is not None and self._idle_filter.is_idle(
+            self._scale, monotonic()
+        )
+        super().async_update_listeners()
 
     @property
     def scale(self) -> BookooScale:
@@ -80,9 +108,11 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
             self._ensure_process_queue_task()
             return
 
-        if not (ble_device := async_ble_device_from_address(
-            self.hass, self._address, connectable=True
-        )):
+        if not (
+            ble_device := async_ble_device_from_address(
+                self.hass, self._address, connectable=True
+            )
+        ):
             _LOGGER.debug("No BLE device available for %s", self._address)
             return
 
@@ -153,6 +183,9 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
     ) -> None:
         """Handle link losses triggered by the retry connector."""
         self._scale.device_disconnected_handler(notify=False)
+        if self._idle_filter is not None:
+            self._idle_filter = IdleFilter()
+            self.idle = False
         self._client = None
 
     def _ensure_process_queue_task(self) -> None:
