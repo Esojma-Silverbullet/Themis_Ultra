@@ -30,7 +30,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import CONF_IDLE_FILTER, CONF_IS_VALID_SCALE
+from .const import CONF_IDLE_FILTER, CONF_IS_VALID_SCALE, CONF_LEGACY_BEEPER
 from .idle_filter import IdleFilter
 
 SCAN_INTERVAL = timedelta(seconds=5)
@@ -66,6 +66,7 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
             is_valid_scale=entry.data[CONF_IS_VALID_SCALE],
             notify_callback=self.async_update_listeners,
         )
+        self._scale.legacy_beeper = entry.options.get(CONF_LEGACY_BEEPER, False)
         self._client: BleakClientWithServiceCache | None = None
         self._async_register_bleak_connector(entry)
         entry.async_on_unload(entry.add_update_listener(self._async_update_options))
@@ -75,11 +76,12 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
     ) -> None:
         """Apply changes immediately while keeping the BLE connection."""
         enabled = entry.options.get(CONF_IDLE_FILTER, False)
+        self._scale.legacy_beeper = entry.options.get(CONF_LEGACY_BEEPER, False)
         if enabled != (self._idle_filter is not None):
             self._idle_filter = (
                 IdleFilter(self._scale.device_state) if enabled else None
             )
-            self.async_update_listeners()
+        self.async_update_listeners()
 
     @callback
     def async_update_listeners(self) -> None:

@@ -29,10 +29,12 @@
     "step": {
       "init": {
         "data": {
-          "idle_filter": "Leerlauffilter"
+          "idle_filter": "Leerlauffilter",
+          "legacy_beeper": "Pieptonstufen 4 und 5 für ältere Firmware"
         },
         "data_description": {
-          "idle_filter": "Bei stabilem Gewicht und stehendem Timer nach zwei Sekunden Flow-Schwankungen unter 0,10 ml/s in beide Richtungen ausblenden. Gewicht und Timer bleiben live. Für ungefiltertes Brew by Weight ausgeschaltet lassen."
+          "idle_filter": "Bei stabilem Gewicht und stehendem Timer nach zwei Sekunden Flow-Schwankungen unter 0,10 ml/s in beide Richtungen ausblenden. Gewicht und Timer bleiben live. Für ungefiltertes Brew by Weight ausgeschaltet lassen.",
+          "legacy_beeper": "Nur für ältere Waagen aktivieren, die diese Stufen unterstützen. Bei Firmware 4.x ausgeschaltet lassen. Die Einstellung ändert die Lautstärke der Waage nicht."
         }
       }
     }

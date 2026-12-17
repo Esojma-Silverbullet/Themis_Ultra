@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file.
 - Keep the filter off by default and preserve existing preferences. Add
   regression tests for slow drips and brew-by-weight thresholds.
 - Review the Bookoo protocol dated 8 December 2026 and the bundled client.
+- Set the default beeper range to 0–3. Older scales can opt in to levels 4
+  and 5. Allow powder weights up to 999.9 g in HA and in BLE commands.
+- Add a read-only weekly comparison of the Ultra protocol and aiobookoo-Ultra
+  to the validation summary. Test both current and HA 2026.12.2 BLE versions.
 
 ## 0.1.3
 

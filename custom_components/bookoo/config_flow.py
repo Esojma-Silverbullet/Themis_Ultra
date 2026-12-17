@@ -30,7 +30,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .const import CONF_IDLE_FILTER, CONF_IS_VALID_SCALE, DOMAIN
+from .const import CONF_IDLE_FILTER, CONF_IS_VALID_SCALE, CONF_LEGACY_BEEPER, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ class BookooConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Configure the local idle filter for this scale."""
+        """Configure local options for this scale."""
         return BookooOptionsFlow()
 
     def __init__(self) -> None:
@@ -175,10 +175,12 @@ class BookooOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data={**options, **user_input})
 
-        enabled = options.get(CONF_IDLE_FILTER, False)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
-                {vol.Required(CONF_IDLE_FILTER, default=enabled): bool}
+                {
+                    vol.Required(key, default=options.get(key, False)): bool
+                    for key in (CONF_IDLE_FILTER, CONF_LEGACY_BEEPER)
+                }
             ),
         )

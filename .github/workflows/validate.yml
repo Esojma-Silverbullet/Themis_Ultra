@@ -10,13 +10,47 @@ on:
 permissions: {}
 
 jobs:
+  upstream:
+    name: Bookoo and aiobookoo-Ultra review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Compare public sources with the last reviewed commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOOKOO_REVIEWED: e2f7dac1400941897998fa474641d5bacd66c0a1
+          CLIENT_REVIEWED: 415d98b23396593099f9cfb4ef10b88d69afbc85
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '## Upstream review' >> "$GITHUB_STEP_SUMMARY"
+          compare_source() {
+            local label="$1" repo="$2" reviewed="$3" current="$4"
+            local url="https://github.com/$repo"
+            if [[ ! "$current" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Could not determine the latest revision of $label"
+              return 1
+            fi
+            if [[ "$current" == "$reviewed" ]]; then
+              echo "- $label unchanged at [${current:0:8}]($url/commit/$current)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::$label has changed since the last review. See the run summary."
+              echo "- **Review $label** · [compare ${reviewed:0:8} to ${current:0:8}]($url/compare/$reviewed...$current)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          protocol=$(gh api 'repos/BooKooCode/OpenSource/commits?path=bookoo_ultra_scale/protocols.md&per_page=1' --jq '.[0].sha')
+          compare_source "Bookoo Ultra protocol" "BooKooCode/OpenSource" "$BOOKOO_REVIEWED" "$protocol"
+          client=$(gh api repos/Esojma-Silverbullet/aiobookoo-Ultra/commits/main --jq '.sha')
+          compare_source "aiobookoo-Ultra" "Esojma-Silverbullet/aiobookoo-Ultra" "$CLIENT_REVIEWED" "$client"
+
   hacs:
     name: HACS
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: hacs/action@main
         with:
           category: integration
@@ -28,25 +62,34 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
   protocol-tests:
-    name: Firmware 4 protocol tests
+    name: Protocol and integration tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - python: "3.12"
+            bleak: "bleak>=0.20.2"
+            retry: "bleak-retry-connector>=4.0.0"
+          - python: "3.14"
+            bleak: "bleak==3.0.2"
+            retry: "bleak-retry-connector==4.7.1"
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install test dependencies
         run: >-
           python -m pip install
-          pytest==8.3.3
-          pytest-asyncio==0.24.0
-          bleak>=0.20.2
-          bleak-retry-connector
+          pytest==9.2.0
+          pytest-asyncio==1.5.0
+          "${{ matrix.bleak }}"
+          "${{ matrix.retry }}"
       - name: Run protocol tests
         run: python -m pytest -q

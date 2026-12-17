@@ -54,6 +54,10 @@ class Description:
     state_class: str | None = None
     translation_key: str | None = None
     suggested_display_precision: int | None = None
+    entity_category: str | None = None
+    native_step: float | None = None
+    native_min_value: float | None = None
+    native_max_value: float | None = None
 
 
 def load_integration(root, name):
@@ -74,6 +78,9 @@ def install_ha_stubs():
         ".components",
         ".components.bluetooth",
         ".components.sensor",
+        ".components.select",
+        ".components.number",
+        ".exceptions",
         ".const",
         ".core",
         ".config_entries",
@@ -95,6 +102,13 @@ def install_ha_stubs():
     sensors = sys.modules["homeassistant.components.sensor"]
     sensors.SensorEntity = sensors.RestoreSensor = object
     sensors.SensorEntityDescription = Description
+    selects = sys.modules["homeassistant.components.select"]
+    selects.SelectEntity = object
+    selects.SelectEntityDescription = Description
+    numbers = sys.modules["homeassistant.components.number"]
+    numbers.NumberEntity = object
+    numbers.NumberEntityDescription = Description
+    sys.modules["homeassistant.exceptions"].HomeAssistantError = ValueError
 
 
 @pytest.fixture
@@ -137,6 +151,34 @@ async def setup_scale(bookoo, options):
     for entity in entities[:3]:
         instance.listeners.append(entity._handle_coordinator_update)
     return instance, entities[:3]
+
+
+@pytest.mark.asyncio
+async def test_firmware_options_are_local_and_match_commands(bookoo):
+    """Changing compatibility mode must not send commands or affect filtering."""
+    select = importlib.import_module("bookoo_test.select")
+    number = importlib.import_module("bookoo_test.number")
+    powder = next(d for d in number.NUMBERS if d.key == "powder_weight")
+    assert (powder.native_min_value, powder.native_max_value) == (0.1, 999.9)
+    instance, _ = await setup_scale(bookoo, {"idle_filter": True})
+    entry = instance.config_entry
+    update = entry.add_update_listener.call_args.args[0]
+    beeper = select.BookooSelect(instance, select.SELECTS[0])
+    beeper.async_write_ha_state = Mock()
+    assert beeper.options == ["0", "1", "2", "3"]
+    with pytest.raises(ValueError):
+        await beeper.async_select_option("4")
+    initial_filter = instance._idle_filter
+    entry.options = {"legacy_beeper": True, "idle_filter": True}
+    await update(None, entry)
+    assert instance._idle_filter is initial_filter and instance.scale._queue.empty()
+    assert beeper.options == ["0", "1", "2", "3", "4", "5"]
+    await beeper.async_select_option("5")
+    assert instance.scale._queue.get_nowait()[1] == bytes.fromhex("030a0200050e")
+    entry.options = {"legacy_beeper": False, "idle_filter": True}
+    await update(None, entry)
+    assert beeper.options == ["0", "1", "2", "3"]
+    assert instance.scale._queue.empty()
 
 
 @pytest.mark.asyncio

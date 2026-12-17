@@ -19,9 +19,9 @@ scale. Communication is local over Bluetooth and uses the bundled
 | Connected binary sensor | Bluetooth connection status | all supported versions |
 | Tare / timer buttons | Tare, start, stop, reset, tare and start | all supported versions |
 | Auto-off number | Automatic shutdown delay | all supported versions |
-| Beeper level select | Use levels 0 to 3 on firmware 4.x | legacy options up to 5 |
+| Beeper level select | 0 (mute) to 3 (high) | levels 4 and 5 optional on older firmware |
 | Flow smoothing controls | Configure flow-rate smoothing | all supported versions |
-| Powder weight number | Read and set `0.1` to `999.0 g` | 4.0.0+ |
+| Powder weight number | Read and set `0.1` to `999.9 g` | 4.0.0+ |
 | Automatic mode event | Ready, started, stopped, exit ready and exit done | 4.0.0+ |
 | Automatic mode sensors | Latest time, weight and result | 4.0.0+ |
 | Shut down button | Turn off the scale; unavailable while charging | 4.0.0+ |
@@ -84,7 +84,12 @@ integration leaves this setting unchanged unless you adjust it yourself.
 
 The Bookoo protocol dated 8 December 2026 keeps the live weight, flow and
 timer fields used by this integration. The scale sends weight in grams.
-Version 0.1.4 changes local processing only. A firmware update is not required.
+Version 0.1.4 does not require a firmware update.
+
+On firmware **4.x**, leave **Beeper levels 4 and 5 for legacy firmware**
+off. Levels 0–3 are available by default. Only enable the extra levels in
+**Configure** if your older scale supports them. Disable them when upgrading
+to firmware 4. Changing this option does not send a volume command.
 
 Firmware-specific entities stay unknown until their packets arrive. Bookoo
 now documents a firmware query. The integration does not send it or install
@@ -137,7 +142,12 @@ ausgeblendet werden. Auch einzelne Tropfen bleiben am Gewicht erkennbar.
 
 Das [Bookoo-Protokoll und die Abhängigkeiten](UPSTREAM.md) wurden für 0.1.4
 geprüft. Ein Firmware-Update ist für den Filter nicht erforderlich. Verwende
-mit Firmware 4.x nur die Pieptonstufen 0 bis 3.
+mit Firmware 4.x die Pieptonstufen 0 (stumm) bis 3 (laut).
+
+Unter **Konfigurieren** bleibt **Pieptonstufen 4 und 5 für ältere Firmware**
+bei Firmware 4.x ausgeschaltet. Aktiviere die zusätzlichen Stufen nur auf
+älteren Waagen, die sie unterstützen. Schalte die Option bei einem Wechsel
+auf Firmware 4 wieder aus. Die Option selbst sendet keinen Lautstärkebefehl.
 
 Die **Flow-Glättung** (Befehl `0x08`) ist eine separate Einstellung der Waage.
 Sie glättet die Durchflusskurve und kann die Reaktion auf schnelle Änderungen
@@ -146,7 +156,7 @@ verzögern. Die Integration ändert die Einstellung nur auf deinen Wunsch.
 ### Neue Entitäten mit Firmware 4.0.0
 
 - **Pulvergewicht:** aktuelles Pulvergewicht lesen und zwischen `0,1` und
-  `999,0 g` einstellen
+  `999,9 g` einstellen
 - **Automatikmodus-Ereignis:** bereit, gestartet, gestoppt, Bereitschaft
   verlassen und Ergebnis verlassen
 - **Automatikmodus-Zeit:** zuletzt übertragene Zeit

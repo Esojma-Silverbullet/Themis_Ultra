@@ -16,9 +16,10 @@ The integration uses local BLE. Its manifest has no additional Python package
 requirements. HA supplies the Bluetooth stack via `bluetooth_adapters` and
 `bluetooth`. The external directory is a bundled copy, not a submodule.
 The `aiobookoo` package there is a compatibility wrapper. The active import is
-`aiobookoo_ultra`. Of the 18 bundled files, two differ from the 0.2.0 tag.
+`aiobookoo_ultra`. Of the 18 bundled files, three differ from the 0.2.0 tag.
 `bookooscale.py` supports attaching HA's existing client and differs in its
-connection fallback. The author and maintainer metadata differ in
+connection fallback. It also implements the updated command limits, described
+in the bundled README. The author and maintainer metadata differ in
 `pyproject.toml`. Preserve the client attachment path during any sync.
 
 ## Bookoo firmware
@@ -38,13 +39,19 @@ Bookoo has documented the following additional commands or restrictions.
 | `0x0A` | Firmware query with a `03 0C` reply. Bookoo specifies an unsigned 16-bit value but no conversion to a dotted version. The integration does not query it. |
 | `0x0B` | Automatic stop parameters changed for firmware 4. The bundled helper uses the older layout. HA does not expose or call it. Do not send that layout on firmware 4. |
 | `0x0C`, `0x18`, `0x25` | Mode switching, Ready control and resetting the shutdown countdown are outside the current HA controls. Observe the firmware-specific restrictions before implementing them. |
-| `0x02`, `0x0D` | Firmware 4 specifies beep levels 0–3 and a powder weight range of 0.1–999.9 g. The current integration still offers levels 0–5 for legacy devices and limits powder weight to 999.0 g. Use levels 0–3 on firmware 4. |
+| `0x02`, `0x0D` | Firmware 4 specifies beep levels 0–3 and a powder weight range of 0.1–999.9 g. The HA controls and BLE client use those limits. Legacy levels 4 and 5 require explicit opt-in on an older device. |
 
 ## Maintenance
 
-- Check [Bookoo's file history](https://github.com/BooKooCode/OpenSource/commits/main/bookoo_ultra_scale/protocols.md)
+- The [Validate workflow](https://github.com/Esojma-Silverbullet/Themis_Ultra/actions/workflows/validate.yml)
+  checks [Bookoo's file history](https://github.com/BooKooCode/OpenSource/commits/main/bookoo_ultra_scale/protocols.md)
   and [the client repository](https://github.com/Esojma-Silverbullet/aiobookoo-Ultra/commits/main/)
-  weekly and after any firmware update. Review changes manually before adoption.
+  on Sundays at 00:00 UTC, on pushes, on pull requests and on manual runs.
+  The summary links to changes and emits a warning. A failed lookup fails
+  the job. No source is installed or updated by this check.
+  After manual review, update `BOOKOO_REVIEWED` and `CLIENT_REVIEWED`
+  in the workflow as appropriate. GitHub may [disable scheduled workflows
+  after 60 days without activity](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows).
 - At each monthly Home Assistant release, check the Bluetooth manifest,
   breaking changes and the existing [validation workflow](.github/workflows/validate.yml).
   HACS and Hassfest are installation and validation tools. GitHub Actions,
