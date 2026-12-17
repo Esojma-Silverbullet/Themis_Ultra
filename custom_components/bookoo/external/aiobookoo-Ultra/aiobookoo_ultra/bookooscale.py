@@ -37,6 +37,7 @@ from .decode import (
 )
 
 _LOGGER = logging.getLogger("aiobookoo_ultra")
+MAX_POWDER_WEIGHT_G = 999.9
 
 
 @dataclass(kw_only=True)
@@ -86,6 +87,7 @@ class BookooScale:
         self.address_or_ble_device = address_or_ble_device
         self.model = "Themis"
         self.name = name
+        self.legacy_beeper = False
 
         # tasks
         self.process_queue_task: asyncio.Task | None = None
@@ -438,11 +440,18 @@ class BookooScale:
                 (self._command_char_id, self._msg_types["resetTimer"])
             )
 
-    async def set_beep_level(self, level: int) -> None:
-        """Set the beeper volume (0-5)."""
+    @property
+    def max_beep_level(self) -> int:
+        """Use the firmware 4 range unless legacy levels were explicitly enabled."""
+        return 5 if self.legacy_beeper else 3
 
-        if not 0 <= level <= 5:
-            raise ValueError("Beeper level must be between 0 and 5")
+    async def set_beep_level(self, level: int) -> None:
+        """Set the beeper volume within the configured firmware range."""
+
+        if not 0 <= level <= self.max_beep_level:
+            raise ValueError(
+                f"Beeper level must be between 0 and {self.max_beep_level}"
+            )
 
         if not self.connected:
             await self.connect()
@@ -488,8 +497,10 @@ class BookooScale:
 
     async def set_powder_weight(self, grams: float) -> None:
         """Set the powder weight used by ratio mode (firmware 4.0.0+)."""
-        if not 0.1 <= grams <= 999.0:
-            raise ValueError("Powder weight must be between 0.1 and 999.0 grams")
+        if not 0.1 <= grams <= MAX_POWDER_WEIGHT_G:
+            raise ValueError(
+                f"Powder weight must be between 0.1 and {MAX_POWDER_WEIGHT_G} grams"
+            )
 
         if not self.connected:
             await self.connect()

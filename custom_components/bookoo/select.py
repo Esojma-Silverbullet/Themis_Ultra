@@ -52,32 +52,22 @@ async def _async_call_first_available(
 
 
 def _beeper_options(scale: BookooScale) -> list[str]:
-    """Return supported beeper levels, fallback to six levels (0-5)."""
-    if scale.device_state is not None:
-        supported = getattr(scale.device_state, "supported_beeper_levels", None)
-        if supported:
-            levels: list[str] = []
-            for level in supported:
-                try:
-                    numeric_level = int(level)
-                except (TypeError, ValueError):
-                    continue
-                if 0 <= numeric_level <= 5:
-                    levels.append(str(numeric_level))
-            if levels:
-                return levels
-    return [str(level) for level in range(0, 6)]
+    """Keep the Home Assistant options and BLE command limits in sync."""
+    return [str(level) for level in range(scale.max_beep_level + 1)]
 
 
-def _normalize_buzzer_level(value: object | None) -> str | None:
-    """Normalize buzzer/beeper levels to a string."""
+def _beeper_current(scale: BookooScale) -> str | None:
+    """Expose the actual level only when supported by the selected range."""
+    value = _get_first_available_value(
+        scale, ("beeper_level", "buzzer_level", "buzzer_gear")
+    )
     if value is None:
         return None
     try:
         numeric_level = int(value)
     except (TypeError, ValueError):
         return None
-    if 0 <= numeric_level <= 5:
+    if 0 <= numeric_level <= scale.max_beep_level:
         return str(numeric_level)
     return None
 
@@ -116,9 +106,7 @@ def _coerce_flow_smoothing(option: str) -> bool:
     raise HomeAssistantError("Ungültiger Wert für Flow-Smoothing.")
 
 
-def _has_supported_setter(
-    scale: BookooScale, setter_methods: tuple[str, ...]
-) -> bool:
+def _has_supported_setter(scale: BookooScale, setter_methods: tuple[str, ...]) -> bool:
     """Check if any setter exists on the scale."""
     return any(callable(getattr(scale, method, None)) for method in setter_methods)
 
@@ -138,11 +126,7 @@ SELECTS: tuple[BookooSelectEntityDescription, ...] = (
         key="beeper_level",
         translation_key="beeper_level",
         entity_category=EntityCategory.CONFIG,
-        current_fn=lambda scale: _normalize_buzzer_level(
-            _get_first_available_value(
-                scale, ("beeper_level", "buzzer_level", "buzzer_gear")
-            )
-        ),
+        current_fn=_beeper_current,
         options_fn=_beeper_options,
         setter_methods=("set_beep_level", "set_beeper_level", "set_buzzer_level"),
         coerce_fn=_coerce_int_option,
@@ -203,6 +187,8 @@ class BookooSelect(BookooEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Select a new option."""
+        if option not in self.options:
+            raise HomeAssistantError("Ungültiger Wert für die Einstellung.")
         success = await _async_call_first_available(
             self._scale,
             self.entity_description.setter_methods,

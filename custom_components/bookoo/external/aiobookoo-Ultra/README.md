@@ -34,7 +34,7 @@ Protokoll für die Release-Firmware 4.0.0. Zusätzlich zu den laufenden Daten f�
 Gewicht, Timer, Flow und Batterie werden folgende Firmware-4-Funktionen
 unterstützt:
 
-* Pulvergewicht lesen und einstellen (`0.1` bis `999.0 g`)
+* Pulvergewicht lesen und in der eingebetteten Version bis `999,9 g` einstellen
 * Ereignis- und Abschlussdaten des Automatikmodus lesen
 * Waage ausschalten (nicht während des Ladens)
 
@@ -42,3 +42,8 @@ Die laufenden Gewichtswerte werden laut Herstellerprotokoll immer in Gramm
 übertragen. Das Einheit-Byte beschreibt lediglich die Anzeigeeinheit der Waage.
 Kalibrierung und automatische Stop-Bedingung werden nicht als
 Home-Assistant-Bedienelemente vorgesehen.
+
+Die in Themis Ultra 0.1.4 eingebettete Kopie berücksichtigt die Grenzwerte
+vom 8. Dezember 2026. Für Firmware 4.x gelten die Pieptonstufen 0 bis 3.
+Nur ältere Geräte mit entsprechender Unterstützung dürfen über
+`legacy_beeper` zusätzlich die Stufen 4 und 5 verwenden.

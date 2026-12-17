@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from aiobookoo_ultra.bookooscale import BookooScale
+from aiobookoo_ultra.bookooscale import MAX_POWDER_WEIGHT_G, BookooScale
 from homeassistant.components.number import (
     NumberDeviceClass,
     NumberEntity,
@@ -105,7 +105,7 @@ NUMBERS: tuple[BookooNumberEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfMass.GRAMS,
         native_step=0.1,
         native_min_value=0.1,
-        native_max_value=999.0,
+        native_max_value=MAX_POWDER_WEIGHT_G,
         entity_category=EntityCategory.CONFIG,
         value_fn=lambda scale: scale.powder_weight,
         setter_methods=("set_powder_weight",),

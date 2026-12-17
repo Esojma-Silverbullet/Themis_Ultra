@@ -29,10 +29,12 @@
     "step": {
       "init": {
         "data": {
-          "idle_filter": "Idle filter"
+          "idle_filter": "Idle filter",
+          "legacy_beeper": "Beeper levels 4 and 5 for legacy firmware"
         },
         "data_description": {
-          "idle_filter": "After two quiet seconds with the timer at zero, suppress readings within ±0.20 g and ±0.03 ml/s. Leave off for unfiltered measurements."
+          "idle_filter": "After two seconds at a stable weight with a stationary timer, suppress flow noise below 0.10 ml/s in either direction. Weight and timer stay live. Leave off for unfiltered Brew by Weight.",
+          "legacy_beeper": "Enable only on older scales that support these levels. Leave off on firmware 4.x. This setting does not change the volume on the scale."
         }
       }
     }

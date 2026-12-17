@@ -28,14 +28,38 @@ async def test_set_powder_weight_builds_firmware_4_command() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("grams", [0.0, 999.1])
+@pytest.mark.parametrize("grams", [0.0, 1000.0])
 async def test_set_powder_weight_rejects_out_of_range_values(grams: float) -> None:
     """Nur der offiziell dokumentierte Bereich wird gesendet."""
     scale = BookooScale("AA:BB:CC:DD:EE:FF")
     scale.connected = True
 
-    with pytest.raises(ValueError, match="between 0.1 and 999.0"):
+    with pytest.raises(ValueError, match="between 0.1 and 999.9"):
         await scale.set_powder_weight(grams)
+    assert scale._queue.empty()
+
+
+@pytest.mark.asyncio
+async def test_firmware_4_command_limits() -> None:
+    """Check both endpoints and the on-wire bytes, including XOR."""
+    scale = BookooScale("AA:BB:CC:DD:EE:FF")
+    scale.connected = True
+    for level in (-1, 4, 5):
+        with pytest.raises(ValueError, match="between 0 and 3"):
+            await scale.set_beep_level(level)
+    assert scale._queue.empty()
+    await scale.set_beep_level(0)
+    await scale.set_beep_level(3)
+    await scale.set_powder_weight(0.1)
+    await scale.set_powder_weight(999.9)
+    for payload in ("030a0200000b", "030a02000308", "030a0d000105", "030a0d270f2c"):
+        assert scale._queue.get_nowait() == (
+            CHARACTERISTIC_UUID_COMMAND,
+            bytes.fromhex(payload),
+        )
+    scale.legacy_beeper = True
+    with pytest.raises(ValueError, match="between 0 and 5"):
+        await scale.set_beep_level(6)
 
 
 @pytest.mark.asyncio
