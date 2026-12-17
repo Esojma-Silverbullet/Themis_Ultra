@@ -7,7 +7,9 @@ Reviewed on 17 December 2026 for Themis Ultra 0.1.4.
 | Source | Reviewed version | What to check when it changes |
 | --- | --- | --- |
 | [Bookoo Ultra BLE protocol](https://github.com/BooKooCode/OpenSource/blob/e2f7dac1400941897998fa474641d5bacd66c0a1/bookoo_ultra_scale/protocols.md) | 8 December 2026 | Compare commands, packet types, signs, scaling and checksums. The integration does not download the protocol. |
-| [aiobookoo-Ultra](https://github.com/Esojma-Silverbullet/aiobookoo-Ultra/tree/0.2.0) | 0.2.0, commit `415d98b2` | Diff the embedded copy under `custom_components/bookoo/external/aiobookoo-Ultra` before updating. |
+| [Our aiobookoo-Ultra adaptation](https://github.com/Esojma-Silverbullet/aiobookoo-Ultra/tree/0.2.0) | 0.2.0, commit `415d98b2` | Diff the embedded copy under `custom_components/bookoo/external/aiobookoo-Ultra` before updating. |
+| [Makerwolf's original aiobookoo](https://github.com/makerwolf/aiobookoo) | 0.1.1, commit `c85f8cdb` | Review BLE and decoding fixes against the Ultra protocol. |
+| [Makerwolf's HA integration](https://github.com/makerwolf/bookoo) | 1.0.1, commit `b3364483` | Review relevant HA changes. It uses the same `bookoo` domain and is not installed alongside Themis Ultra. |
 | [Home Assistant Core](https://github.com/home-assistant/core/tree/2026.12.2/homeassistant/components/bluetooth) | 2026.12.2 | Review Bluetooth discovery, coordinator, sensors, events, options and availability. |
 | [Bleak](https://github.com/hbldh/bleak) and [bleak-retry-connector](https://github.com/Bluetooth-Devices/bleak-retry-connector) | 3.0.2 and 4.7.1 in [HA Bluetooth](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/bluetooth/manifest.json) | Test the HA versions first, then current upstream releases. Both 3.0.2 and 3.1.0 of Bleak were checked with connector 4.7.1. |
 | [HA validation](https://contributors.home-assistant.io/blog/2026/09/30/probatio-validation-engine/) | Probatio 0.13.0 in HA 2026.12.2 | Home Assistant provides the `voluptuous` import used in config flow. |
@@ -21,6 +23,16 @@ The `aiobookoo` package there is a compatibility wrapper. The active import is
 connection fallback. It also implements the updated command limits, described
 in the bundled README. The author and maintainer metadata differ in
 `pyproject.toml`. Preserve the client attachment path during any sync.
+
+The two Makerwolf projects are historical references. Neither is imported
+from PyPI. The [0.1.1 flow fix](https://github.com/makerwolf/aiobookoo/releases/tag/v0.1.1)
+is already covered by the Ultra decoder, which reads both flow bytes, even at
+and above 2.56. The Ultra weight and timer fields use three bytes each.
+Do not replace them with the original client's shorter fields.
+
+The bundled client's `LICENSE` contains GPLv3 while its `pyproject.toml`
+declares MIT. The original client has the same discrepancy. Keep the
+bundled license file with distributions and clarify metadata with the authors.
 
 ## Bookoo firmware
 
@@ -45,12 +57,12 @@ Bookoo has documented the following additional commands or restrictions.
 
 - The [Validate workflow](https://github.com/Esojma-Silverbullet/Themis_Ultra/actions/workflows/validate.yml)
   checks [Bookoo's file history](https://github.com/BooKooCode/OpenSource/commits/main/bookoo_ultra_scale/protocols.md)
-  and [the client repository](https://github.com/Esojma-Silverbullet/aiobookoo-Ultra/commits/main/)
+  and the three client and integration repositories listed above
   on Sundays at 00:00 UTC, on pushes, on pull requests and on manual runs.
   The summary links to changes and emits a warning. A failed lookup fails
   the job. No source is installed or updated by this check.
-  After manual review, update `BOOKOO_REVIEWED` and `CLIENT_REVIEWED`
-  in the workflow as appropriate. GitHub may [disable scheduled workflows
+  After manual review, update the corresponding `*_REVIEWED` commit
+  in the workflow. GitHub may [disable scheduled workflows
   after 60 days without activity](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows).
 - At each monthly Home Assistant release, check the Bluetooth manifest,
   breaking changes and the existing [validation workflow](.github/workflows/validate.yml).

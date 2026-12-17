@@ -182,6 +182,9 @@ beim Entfernen der Tasse endet; sie stoppt nicht die Espressomaschine.
 
 ## Credits and license
 
-This project is based on earlier work by Esojma-Silverbullet, makerwolf and the
-Home Assistant community. It is licensed under the MIT License; see
-[LICENSE](LICENSE).
+This integration builds on [Makerwolf's Bookoo integration](https://github.com/makerwolf/bookoo)
+and [aiobookoo](https://github.com/makerwolf/aiobookoo). It uses a bundled
+copy of [our Ultra adaptation](https://github.com/Esojma-Silverbullet/aiobookoo-Ultra)
+with local changes. See the [integration license](LICENSE), the
+[bundled client license](custom_components/bookoo/external/aiobookoo-Ultra/LICENSE)
+and [source review](UPSTREAM.md).

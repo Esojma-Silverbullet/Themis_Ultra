@@ -401,6 +401,23 @@ async def test_stability_span_timer_and_packet_gap(bookoo):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("flow", [255, 256, 300, -300])
+async def test_fast_flow_uses_both_bytes_and_wakes_immediately(bookoo, flow):
+    """Keep the original aiobookoo high-byte regression out of the Ultra path."""
+    instance, sensors = await setup_scale(bookoo, {"idle_filter": True})
+    clock = bookoo[0].monotonic = Mock()
+    receive = instance.scale.on_bluetooth_data_received
+    for now in (0, 1, 2):
+        clock.return_value = now
+        await receive(None, packet(0, 3))
+    assert instance.idle
+    clock.return_value = 2.1
+    await receive(None, packet(0, flow))
+    assert not instance.idle
+    assert sensors[1].writes[-1] == flow / 100
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("with_timer", [False, True])
 async def test_brew_by_weight_from_idle(bookoo, with_timer):
     """Preserve the first drip, threshold crossings, stop packet and run-on."""

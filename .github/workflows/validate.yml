@@ -11,7 +11,7 @@ permissions: {}
 
 jobs:
   upstream:
-    name: Bookoo and aiobookoo-Ultra review
+    name: Bookoo protocol, Ultra client and Makerwolf review
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,6 +21,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BOOKOO_REVIEWED: e2f7dac1400941897998fa474641d5bacd66c0a1
           CLIENT_REVIEWED: 415d98b23396593099f9cfb4ef10b88d69afbc85
+          ORIGINAL_CLIENT_REVIEWED: c85f8cdb9c6eff905d0e36cef3b8bd8ac7205f7b
+          ORIGINAL_HA_REVIEWED: b33644831bfee2ef7445fffb5054b4481b2aabba
         shell: bash
         run: |
           set -euo pipefail
@@ -41,8 +43,14 @@ jobs:
           }
           protocol=$(gh api 'repos/BooKooCode/OpenSource/commits?path=bookoo_ultra_scale/protocols.md&per_page=1' --jq '.[0].sha')
           compare_source "Bookoo Ultra protocol" "BooKooCode/OpenSource" "$BOOKOO_REVIEWED" "$protocol"
-          client=$(gh api repos/Esojma-Silverbullet/aiobookoo-Ultra/commits/main --jq '.sha')
-          compare_source "aiobookoo-Ultra" "Esojma-Silverbullet/aiobookoo-Ultra" "$CLIENT_REVIEWED" "$client"
+          compare_repo() {
+            local current
+            current=$(gh api "repos/$1/commits/main" --jq '.sha')
+            compare_source "$1" "$1" "$2" "$current"
+          }
+          compare_repo "Esojma-Silverbullet/aiobookoo-Ultra" "$CLIENT_REVIEWED"
+          compare_repo "makerwolf/aiobookoo" "$ORIGINAL_CLIENT_REVIEWED"
+          compare_repo "makerwolf/bookoo" "$ORIGINAL_HA_REVIEWED"
 
   hacs:
     name: HACS
