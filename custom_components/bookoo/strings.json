@@ -32,7 +32,7 @@
           "idle_filter": "Idle filter"
         },
         "data_description": {
-          "idle_filter": "After two quiet seconds with the timer at zero, suppress readings within ±0.20 g and ±0.03 ml/s. Leave off for unfiltered measurements."
+          "idle_filter": "After two seconds at a stable weight with a stationary timer, suppress flow noise below 0.10 ml/s in either direction. Weight and timer stay live. Leave off for unfiltered Brew by Weight."
         }
       }
     }

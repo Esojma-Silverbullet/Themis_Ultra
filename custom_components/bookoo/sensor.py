@@ -111,8 +111,8 @@ async def async_setup_entry(
 
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
-        BookooLiveSensor(coordinator, description)
-        if description.key in ("weight", "flow_rate", "timer")
+        BookooFlowSensor(coordinator, description)
+        if description.key == "flow_rate"
         else BookooSensor(coordinator, description)
         for description in SENSORS
     ]
@@ -127,18 +127,22 @@ class BookooSensor(BookooEntity, SensorEntity):
     """Representation of a Bookoo sensor."""
 
     entity_description: BookooSensorEntityDescription
+
+    @property
+    def native_value(self) -> int | float | None:
+        """Publish the raw measurement, including every weight and timer sample."""
+        return self.entity_description.value_fn(self._scale)
+
+
+class BookooFlowSensor(BookooSensor):
+    """Publish a single zero for flow while the scale is at rest."""
+
     _idle = False
 
     @property
     def native_value(self) -> int | float | None:
-        """Only live sensors can enter idle mode."""
-        if self._idle:
-            return 0.0
-        return self.entity_description.value_fn(self._scale)
-
-
-class BookooLiveSensor(BookooSensor):
-    """Publish a single zero when a tared scale becomes idle."""
+        """Apply the optional filter to flow alone."""
+        return 0.0 if self._idle else super().native_value
 
     @callback
     def _handle_coordinator_update(self) -> None:

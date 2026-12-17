@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.4
+
+- Filter low flow at stable positive, negative and zero weights, including
+  after removing a tared cup. Keep weight and timer readings live at all times.
+- Resume flow on the first packet outside the observed range, on timer
+  changes, automatic starts or absolute flow of 0.10 ml/s or more.
+- Keep the filter off by default and preserve existing preferences. Add
+  regression tests for slow drips and brew-by-weight thresholds.
+- Review the Bookoo protocol dated 8 December 2026 and the bundled client.
+
 ## 0.1.3
 
 - Add an optional idle filter for tared scales (issue #56). It defaults to off

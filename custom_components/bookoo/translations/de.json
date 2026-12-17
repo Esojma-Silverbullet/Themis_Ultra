@@ -32,7 +32,7 @@
           "idle_filter": "Leerlauffilter"
         },
         "data_description": {
-          "idle_filter": "Bei Timerstand null nach zwei ruhigen Sekunden Messwerte innerhalb von ±0,20 g und ±0,03 ml/s auf null setzen. Für ungefilterte Messwerte ausgeschaltet lassen."
+          "idle_filter": "Bei stabilem Gewicht und stehendem Timer nach zwei Sekunden Flow-Schwankungen unter 0,10 ml/s in beide Richtungen ausblenden. Gewicht und Timer bleiben live. Für ungefiltertes Brew by Weight ausgeschaltet lassen."
         }
       }
     }

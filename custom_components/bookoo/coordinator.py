@@ -76,7 +76,9 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
         """Apply changes immediately while keeping the BLE connection."""
         enabled = entry.options.get(CONF_IDLE_FILTER, False)
         if enabled != (self._idle_filter is not None):
-            self._idle_filter = IdleFilter() if enabled else None
+            self._idle_filter = (
+                IdleFilter(self._scale.device_state) if enabled else None
+            )
             self.async_update_listeners()
 
     @callback
@@ -184,7 +186,7 @@ class BookooCoordinator(DataUpdateCoordinator[None]):
         """Handle link losses triggered by the retry connector."""
         self._scale.device_disconnected_handler(notify=False)
         if self._idle_filter is not None:
-            self._idle_filter = IdleFilter()
+            self._idle_filter = IdleFilter(self._scale.device_state)
             self.idle = False
         self._client = None
 

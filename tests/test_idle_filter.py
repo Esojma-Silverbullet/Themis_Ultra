@@ -164,7 +164,8 @@ async def test_default_preserves_every_live_sample(bookoo, options):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "wake", [(21, 0, 0), (-21, 0, 0), (0, 4, 0), (0, -4, 0), (1, 1, 1)]
+    "wake",
+    [(-19, 1, 0), (-21, -1, 0), (-20, 10, 0), (-20, -10, 0), (-20, 1, 1)],
 )
 async def test_immediate_wake_and_rearm(bookoo, wake):
     """A single activity packet exits idle, even when the timer is stopped."""
@@ -174,7 +175,7 @@ async def test_immediate_wake_and_rearm(bookoo, wake):
         clock.return_value = now
         await instance.scale.on_bluetooth_data_received(None, packet(-20, 3))
     instance.async_update_listeners()  # Periodic HA refresh must not leak noise.
-    assert [s.writes for s in sensors] == [[-0.2] * 3 + [0], [0.03] * 3 + [0], [0] * 4]
+    assert [s.writes for s in sensors] == [[-0.2] * 7, [0.03] * 3 + [0], [0] * 7]
     await instance.scale.on_bluetooth_data_received(None, packet(*wake))
     assert [s.writes[-1] for s in sensors] == [
         wake[0] / 100,
@@ -199,7 +200,8 @@ async def test_hot_toggle_and_reconnect(bookoo):
     for now in (1, 2, 3):
         clock.return_value = now
         await scale.on_bluetooth_data_received(None, packet(-12, 3))
-    assert [s.native_value for s in sensors] == [0, 0, 0]
+        assert instance.idle == (now == 3)
+    assert [s.native_value for s in sensors] == [-0.12, 0, 0]
     assert (scale.weight, scale.flow_rate) == (-0.12, 0.03)
     entry.options = {"idle_filter": False}
     await update(None, entry)
@@ -270,7 +272,7 @@ async def test_quiet_time_needs_fresh_weight_packets(bookoo):
     assert instance.idle
     clock.return_value = 13
     instance.async_update_listeners()
-    assert [s.writes[-1] for s in sensors] == [0, 0, 0]
+    assert [s.writes[-1] for s in sensors] == [0.15, 0, 0]
 
 
 @pytest.mark.asyncio
@@ -284,9 +286,99 @@ async def test_three_minutes_of_noise_are_isolated_per_scale(bookoo):
         data = packet((-20, 0, 20)[tick % 3], (3, -3)[tick % 2])
         await filtered.scale.on_bluetooth_data_received(None, data)
         await raw.scale.on_bluetooth_data_received(None, data)
-    assert [len(s.writes) for s in quiet] == [21, 21, 21]
+    assert [len(s.writes) for s in quiet] == [1800, 21, 1800]
     assert [len(s.writes) for s in live] == [1800, 1800, 1800]
+    assert quiet[0].writes == live[0].writes
+    assert quiet[2].writes == live[2].writes
+    assert [s.native_value for s in quiet] == [0.2, 0, 0]
     assert [s.native_value for s in live] == [0.2, -0.03, 0]
-    assert [s.native_value for s in quiet] == [0, 0, 0]
     await filtered.scale.on_bluetooth_data_received(None, packet(51, 53))
     assert [s.writes[-1] for s in quiet] == [0.51, 0.53, 0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("grams", [-244.2, 50.0, 0.0])
+async def test_quiet_flow_at_any_weight(bookoo, grams):
+    """Replay the reported idle ranges, including negative cup weight."""
+    instance, (weight, flow, timer) = await setup_scale(bookoo, {"idle_filter": True})
+    clock = bookoo[0].monotonic = Mock()
+    receive = instance.scale.on_bluetooth_data_received
+    base = round(grams * 100)
+    for tick in range(4980):
+        clock.return_value = tick / 10
+        await receive(None, packet(base, (-8, 9, -5, 6)[tick % 4]))
+    assert instance.idle
+    assert weight.writes == [grams] * 4980
+    assert timer.writes == [0] * 4980
+    assert flow.writes == [-0.08, 0.09, -0.05, 0.06] * 5 + [0.0]
+    assert instance.scale.flow_rate == 0.06
+    # A slow drip wakes immediately. No rounding, even below 0.10 ml/s.
+    for step in range(1, 61):
+        clock.return_value = (4979 + step) / 10
+        await receive(None, packet(base + step, 1))
+        assert not instance.idle
+        assert weight.writes[-1] == (base + step) / 100
+        assert flow.writes[-1] == 0.01
+
+
+@pytest.mark.asyncio
+async def test_stability_span_timer_and_packet_gap(bookoo):
+    """A fixed envelope cannot follow a drift. A paused timer keeps its value."""
+    instance, (weight, flow, timer) = await setup_scale(bookoo, {"idle_filter": True})
+    clock = bookoo[0].monotonic = Mock()
+    receive = instance.scale.on_bluetooth_data_received
+    for tick in range(31):
+        clock.return_value = tick / 10
+        await receive(None, packet(5000, 3, tick * 100))
+        assert not instance.idle
+    for tick in range(31, 51):
+        clock.return_value = tick / 10
+        await receive(None, packet(5000 + 30 * (tick % 2), 9, 3000))
+    assert instance.idle and timer.writes[-1] == 3
+    assert flow.writes[-1] == 0 and weight.writes[-1] == 50
+    clock.return_value = 5.1
+    await receive(None, packet(5031, 2, 3000))
+    assert not instance.idle and flow.writes[-1] == 0.02
+    for now in (6.1, 7.1, 8.1):
+        clock.return_value = now
+        await receive(None, packet(5031, 2, 3000))
+    assert instance.idle
+    clock.return_value = 10
+    await receive(None, packet(5031, 4, 3000))
+    assert not instance.idle and flow.writes[-1] == 0.04
+    for tick in range(1, 31):
+        clock.return_value = 10 + tick / 10
+        await receive(None, packet(5031 + 31 * (tick % 2), 1, 3000))
+        assert not instance.idle
+    for now in (14, 15, 16):
+        clock.return_value = now
+        await receive(None, packet(5031, -2, 3000))
+    assert instance.idle
+    await receive(None, packet(5031, -1, 0))
+    assert not instance.idle and timer.writes[-1] == 0 and flow.writes[-1] == -0.01
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_timer", [False, True])
+async def test_brew_by_weight_from_idle(bookoo, with_timer):
+    """Preserve the first drip, threshold crossings, stop packet and run-on."""
+    instance, sensors = await setup_scale(bookoo, {"idle_filter": True})
+    clock = bookoo[0].monotonic = Mock()
+    receive = instance.scale.on_bluetooth_data_received
+    for tick in range(31):
+        clock.return_value = tick / 10
+        await receive(None, packet(0, 6))
+    assert instance.idle
+    samples = [(1, 1), (10, 9), (49, 50), (50, 50), (51, 51)]
+    samples += [(w, 125) for w in range(60, 3470, 10)]
+    samples += [(3472, 132), (3473, 133), (3474, 131), (3500, 30), (3501, 1)]
+    for tick, (w, f) in enumerate(samples, 1):
+        clock.return_value = 3 + tick / 10
+        ms = min(tick, len(samples) - 2) * 100 if with_timer else 0
+        before = [len(sensor.writes) for sensor in sensors]
+        await receive(None, packet(w, f, ms))
+        assert [s.writes[n:] for s, n in zip(sensors, before)] == [
+            [w / 100],
+            [f / 100],
+            [ms / 1000],
+        ]

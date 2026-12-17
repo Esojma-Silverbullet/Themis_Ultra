@@ -19,7 +19,7 @@ scale. Communication is local over Bluetooth and uses the bundled
 | Connected binary sensor | Bluetooth connection status | all supported versions |
 | Tare / timer buttons | Tare, start, stop, reset, tare and start | all supported versions |
 | Auto-off number | Automatic shutdown delay | all supported versions |
-| Beeper level select | Beeper level from 0 to 5 | all supported versions |
+| Beeper level select | Use levels 0 to 3 on firmware 4.x | legacy options up to 5 |
 | Flow smoothing controls | Configure flow-rate smoothing | all supported versions |
 | Powder weight number | Read and set `0.1` to `999.0 g` | 4.0.0+ |
 | Automatic mode event | Ready, started, stopped, exit ready and exit done | 4.0.0+ |
@@ -43,17 +43,18 @@ intentionally not exposed as Home Assistant entities.
 
 Requirements:
 
-- Home Assistant 2024.1.0 or newer with Bluetooth support
+- Home Assistant with Bluetooth support. See [version notes](UPSTREAM.md#maintenance).
 - Bookoo Themis Ultra scale
 - A local Bluetooth adapter or an ESPHome Bluetooth proxy
 
 ## Idle filter and flow smoothing
 
-The **idle filter** reduces unnecessary history entries when the tared scale
-is at rest. It is **off by default** for new installations and upgrades to
-**0.1.3**. Leave it off for brew-by-weight control or to capture every sample.
+The **idle filter** reduces flow history entries between shots. It works with
+the cup on the scale and after removing it, even at a negative weight.
+It is **off by default**. Upgrading to **0.1.4** preserves your choice.
+**For Brew by Weight, leave it off to receive every raw flow sample.**
 
-1. Install or update **Bookoo Themis Ultra** to **0.1.3** in HACS and restart
+1. Install or update **Bookoo Themis Ultra** to **0.1.4** in HACS and restart
    Home Assistant.
 2. Open **Settings → Devices & services → Integrations** and select **Bookoo**.
 3. Find the entry for your scale and select **Configure** (gear icon).
@@ -63,29 +64,31 @@ The setting takes effect immediately for this scale. To disable it, return to
 the same form, turn off **Idle filter** and save. No Bluetooth reconnection
 or further restart is required.
 
-When enabled, the filter waits for two seconds with the timer at zero, no
-active automatic extraction, weight within ±0.20 g and flow within ±0.03 ml/s.
-It then reports zero once for weight, flow and timer and skips repeated idle
-updates. The first reading outside these limits, a nonzero timer or an automatic
-start restores live updates immediately. A stopped timer above zero keeps the
-live readings available for measuring drips after pump shutoff. Tiny genuine
-changes within the idle range can be hidden while filtering.
+Weight and timer always pass through at full resolution. With the filter on,
+the integration watches two seconds of fresh readings with a stationary timer,
+no automatic extraction and flow strictly between −0.10 and +0.10 ml/s.
+The weight may vary by at most 0.30 g from minimum to maximum. Near zero the
+previous ±0.20 g tolerance also applies. A stopped timer can retain its value.
+
+At rest, the flow sensor reports zero once. A weight outside the observed
+range, a timer change, an automatic start or an absolute flow of at least
+0.10 ml/s restores live flow on that same packet. A gap over one second
+restarts detection. Small real flows within the idle limits can be hidden.
+Weight changes, including individual drips, remain visible.
 
 **Flow smoothing** (command `0x08`) is a separate setting on the scale. It
 smooths the flow curve and can delay the response to sudden changes. The
 integration leaves this setting unchanged unless you adjust it yourself.
 
-## Firmware 4.0.0 compatibility
+## Firmware 4.x compatibility
 
-Version 0.1.2 implements the Bookoo Ultra protocol published on
-12 August 2026. It corrects the unit-byte mapping and standby-time scaling and
-adds powder-weight packets, automatic-mode settlement packets and the shutdown
-command. The live numeric weight transmitted by the scale is always interpreted
-as grams, as specified by Bookoo.
+The Bookoo protocol dated 8 December 2026 keeps the live weight, flow and
+timer fields used by this integration. The scale sends weight in grams.
+Version 0.1.4 changes local processing only. A firmware update is not required.
 
-Firmware-4-only entities remain unknown when the scale does not send the new
-packet types. The integration does not invent a firmware version or attempt a
-firmware update because neither function is part of the published protocol.
+Firmware-specific entities stay unknown until their packets arrive. Bookoo
+now documents a firmware query. The integration does not send it or install
+firmware. See the [protocol and dependency review](UPSTREAM.md).
 
 Protocol source:
 [BooKooCode/OpenSource – Ultra scale protocol](https://github.com/BooKooCode/OpenSource/blob/main/bookoo_ultra_scale/protocols.md)
@@ -101,12 +104,13 @@ Abschlussdaten und Ausschaltbefehl unterstützt.
 
 ### Leerlauffilter und Flow-Glättung
 
-Der **Leerlauffilter** reduziert unnötige Verlaufseinträge, wenn die tarierte
-Waage stillsteht. Bei der Neuinstallation und beim Update auf **0.1.3** ist er
-**standardmäßig aus**. Für Brew by Weight und lückenlose Messreihen empfehlen
-wir, ihn ausgeschaltet zu lassen.
+Der **Leerlauffilter** reduziert unnötige Flow-Einträge zwischen Bezügen.
+Er funktioniert mit aufgestellter Tasse und nach dem Abnehmen, auch bei
+negativem Gewicht. Er ist **standardmäßig aus**. Beim Update auf **0.1.4**
+bleibt die bisherige Auswahl erhalten. **Für Brew by Weight empfehlen wir,
+den Filter auszuschalten, damit jeder Flow-Wert unverändert ankommt.**
 
-1. **Bookoo Themis Ultra** in HACS auf Version **0.1.3** aktualisieren oder
+1. **Bookoo Themis Ultra** in HACS auf Version **0.1.4** aktualisieren oder
    neu installieren und Home Assistant neu starten.
 2. **Einstellungen → Geräte & Dienste → Integrationen** öffnen und **Bookoo**
    auswählen.
@@ -117,14 +121,23 @@ Die Änderung gilt sofort für diese Waage. Zum Ausschalten im selben Menü
 **Leerlauffilter** deaktivieren und speichern. Die Bluetooth-Verbindung
 bleibt bestehen. Ein weiterer Neustart ist nicht nötig.
 
-Der aktivierte Filter wartet zwei Sekunden, in denen der Timer auf null steht,
-kein automatischer Bezug läuft, das Gewicht innerhalb von ±0,20 g und der Flow
-innerhalb von ±0,03 ml/s bleiben. Dann meldet er einmal null für Gewicht, Flow
-und Timer und unterdrückt weitere Leerlaufmeldungen dieser drei Sensoren.
-Sobald ein Wert den Bereich verlässt, der Timer über null steht oder ein
-automatischer Bezug beginnt, kommen die Live-Werte sofort wieder an. Auch
-bei gestopptem Timer über null bleibt der Nachlauf messbar. Im Leerlauf
-können sehr kleine echte Änderungen innerhalb der Grenzen verborgen bleiben.
+Gewicht und Timer kommen immer mit voller Auflösung an. Bei aktiviertem
+Filter müssen zwei Sekunden lang frische Messwerte vorliegen. Der Timer
+muss stillstehen, der Flow muss zwischen −0,10 und +0,10 ml/s liegen
+(Grenzwerte ausgenommen) und es darf kein automatischer Bezug laufen.
+Zwischen kleinstem und größtem Gewicht dürfen höchstens 0,30 g liegen.
+Um null gilt zusätzlich die bisherige Toleranz von ±0,20 g.
+
+Im Leerlauf meldet der Flow-Sensor einmal null. Verlässt das Gewicht den
+beobachteten Bereich, ändert sich der Timer, beginnt ein automatischer Bezug
+oder erreicht der Flow in einer Richtung 0,10 ml/s, kommt der aktuelle Flow
+sofort mit demselben Paket an. Eine Messpause über einer Sekunde startet
+die Erkennung neu. Sehr kleine reale Flüsse innerhalb der Grenzen können
+ausgeblendet werden. Auch einzelne Tropfen bleiben am Gewicht erkennbar.
+
+Das [Bookoo-Protokoll und die Abhängigkeiten](UPSTREAM.md) wurden für 0.1.4
+geprüft. Ein Firmware-Update ist für den Filter nicht erforderlich. Verwende
+mit Firmware 4.x nur die Pieptonstufen 0 bis 3.
 
 Die **Flow-Glättung** (Befehl `0x08`) ist eine separate Einstellung der Waage.
 Sie glättet die Durchflusskurve und kann die Reaktion auf schnelle Änderungen
